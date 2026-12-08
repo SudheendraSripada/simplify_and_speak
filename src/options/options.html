@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simplify &amp; Speak — Settings</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="brand">
+        <img src="../../assets/icons/icon48.png" alt="Simplify & Speak" class="brand-icon" />
+        <div>
+          <h1>Simplify &amp; Speak</h1>
+          <p>Background AI Voice Reader for Gemini &amp; ChatGPT</p>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button id="test-voice-btn" class="btn btn-secondary">Test Voice</button>
+        <button id="save-btn" class="btn btn-primary">Save Settings</button>
+      </div>
+    </header>
+
+    <div id="status-banner" class="status-banner hidden"></div>
+
+    <!-- Card 1: Voice Engine Setup -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Voice Engine Setup</h2>
+          <p class="card-desc">Configure Azure Speech F0 as your primary neural voice or choose Browser / Offline Piper.</p>
+        </div>
+        <a class="ext-link" href="https://azure.microsoft.com/en-us/pricing/details/cognitive-services/speech-services/" target="_blank" rel="noreferrer">Azure F0 Free Tier ↗</a>
+      </div>
+
+      <div class="field">
+        <label for="tts-provider">Primary Voice Provider</label>
+        <select id="tts-provider">
+          <option value="azure">Azure Neural F0 (Recommended)</option>
+          <option value="browser">Browser Native (Instant Zero-Config)</option>
+          <option value="piper">Offline Neural (Piper WASM)</option>
+          <option value="elevenlabs">ElevenLabs (BYOK)</option>
+          <option value="gemini">Google Gemini-TTS (BYOK)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="azure-key">Azure Speech F0 Key</label>
+        <div class="secret-wrap">
+          <input type="password" id="azure-key" placeholder="Enter Azure Speech subscription key" />
+          <button type="button" class="eye-btn" data-toggle-secret="azure-key" title="Toggle visibility">👁</button>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="azure-region">Azure Region</label>
+          <input type="text" id="azure-region" placeholder="eastus" value="eastus" />
+        </div>
+        <div class="field">
+          <label for="azure-voice">Neural Voice</label>
+          <select id="azure-voice">
+            <option value="en-US-AvaMultilingualNeural">Ava Multilingual (en-US)</option>
+            <option value="en-US-AndrewMultilingualNeural">Andrew Multilingual (en-US)</option>
+            <option value="en-US-JennyNeural">Jenny (en-US)</option>
+            <option value="en-GB-SoniaNeural">Sonia (en-GB)</option>
+            <option value="en-IN-NeerjaNeural">Neerja (en-IN)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="browser-voice">Browser Fallback Voice</label>
+        <select id="browser-voice">
+          <option value="">Default System Voice</option>
+        </select>
+      </div>
+
+      <details class="byok-details">
+        <summary>BYOK Cloud TTS (Optional: ElevenLabs &amp; Gemini-TTS)</summary>
+        <div class="byok-body">
+          <div class="field">
+            <label for="elevenlabs-key">ElevenLabs API Key</label>
+            <div class="secret-wrap">
+              <input type="password" id="elevenlabs-key" placeholder="sk_..." />
+              <button type="button" class="eye-btn" data-toggle-secret="elevenlabs-key" title="Toggle visibility">👁</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="elevenlabs-voice">ElevenLabs Voice ID</label>
+              <input type="text" id="elevenlabs-voice" value="21m00Tcm4TlvDq8ikWAM" />
+            </div>
+            <div class="field">
+              <label for="elevenlabs-model">Model</label>
+              <select id="elevenlabs-model">
+                <option value="eleven_turbo_v2_5">Eleven Turbo v2.5</option>
+                <option value="eleven_multilingual_v2">Multilingual v2</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="gemini-key">Google Gemini API Key (Also powers Simplify mode)</label>
+            <div class="secret-wrap">
+              <input type="password" id="gemini-key" placeholder="AIza..." />
+              <button type="button" class="eye-btn" data-toggle-secret="gemini-key" title="Toggle visibility">👁</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="gemini-voice">Gemini-TTS Prebuilt Voice</label>
+            <select id="gemini-voice">
+              <option value="Kore">Kore</option>
+              <option value="Puck">Puck</option>
+              <option value="Charon">Charon</option>
+              <option value="Fenrir">Fenrir</option>
+              <option value="Aoede">Aoede</option>
+            </select>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Card 2: Offline Neural Voice (Piper ~75MB) -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Offline Neural Voice (Piper ~75MB)</h2>
+          <p class="card-desc">CPU-only ONNX/WASM neural speech for zero-internet flights and offline fallback.</p>
+        </div>
+        <span id="piper-badge" class="piper-badge">Not Downloaded</span>
+      </div>
+
+      <div class="piper-status-row">
+        <div>
+          <div class="toggle-title">en_US-lessac-medium (ONNX)</div>
+          <div class="toggle-sub" id="piper-sub">Ready to cache locally (~75 MB)</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="download-piper-btn" class="btn btn-primary">Download Offline Voice (~75MB)</button>
+          <button id="delete-piper-btn" class="btn btn-danger-outline hidden">Delete Model</button>
+        </div>
+      </div>
+
+      <div id="piper-progress-wrap" class="progress-bar-bg hidden">
+        <div id="piper-progress-fill" class="progress-bar-fill"></div>
+      </div>
+    </section>
+
+    <!-- Card 3: Reading Preferences -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Reading Preferences</h2>
+          <p class="card-desc">Defaults for mode, playback speed, smart DOM narration, and IndexedDB audio cache.</p>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>Default Mode</label>
+          <div class="segmented" id="default-mode-group">
+            <button type="button" class="seg-btn active" data-mode="as-is">Read As-Is</button>
+            <button type="button" class="seg-btn" data-mode="simplify">Simplify</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Default Speed</label>
+          <div class="segmented" id="default-speed-group">
+            <button type="button" class="seg-btn mono" data-rate="0.75">0.75x</button>
+            <button type="button" class="seg-btn mono active" data-rate="1">1.0x</button>
+            <button type="button" class="seg-btn mono" data-rate="1.25">1.25x</button>
+            <button type="button" class="seg-btn mono" data-rate="1.5">1.5x</button>
+            <button type="button" class="seg-btn mono" data-rate="2">2.0x</button>
+          </div>
+        </div>
+      </div>
+
+      <label class="toggle-row">
+        <div>
+          <span class="toggle-title">Smart Table Narration</span>
+          <span class="toggle-sub">Read tables row-by-row pairing column headers with natural transitions.</span>
+        </div>
+        <span class="switch">
+          <input type="checkbox" id="narrate-tables" checked />
+          <span class="slider"></span>
+        </span>
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <span class="toggle-title">Skip Code Blocks</span>
+          <span class="toggle-sub">Replace raw code blocks with a brief spoken language cue.</span>
+        </div>
+        <span class="switch">
+          <input type="checkbox" id="skip-code-blocks" checked />
+          <span class="slider"></span>
+        </span>
+      </label>
+
+      <div class="cache-box">
+        <div>
+          <div class="toggle-title">Audio Cache (IndexedDB)</div>
+          <div class="cache-meta" id="cache-stats">Loading cache usage...</div>
+        </div>
+        <button id="clear-cache-btn" class="btn btn-danger-outline">Clear Audio Cache</button>
+      </div>
+    </section>
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>

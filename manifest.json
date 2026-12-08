@@ -1,31 +1,66 @@
 {
   "manifest_version": 3,
   "name": "Simplify & Speak",
-  "version": "1.0",
-  "description": "Select text on any website, simplify it with AI, and listen.",
+  "version": "2.0.0",
+  "description": "Background AI voice reader for Gemini and ChatGPT with persistent offscreen audio and offline caching.",
   "permissions": [
     "storage",
-    "tts"
+    "offscreen",
+    "activeTab"
   ],
   "host_permissions": [
+    "https://gemini.google.com/*",
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://*.tts.speech.microsoft.com/*",
     "https://generativelanguage.googleapis.com/*",
-    "https://integrate.api.nvidia.com/*"
+    "https://api.elevenlabs.io/*"
   ],
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
-      "css": ["content.css"]
-    }
-  ],
-  "background": {
-    "service_worker": "background.js"
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
   },
   "action": {
-    "default_popup": "popup.html",
-    "default_icon": "icon.svg"
+    "default_title": "Simplify & Speak Settings",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
   },
-  "icons": {
-    "128": "icon.svg"
-  }
+  "background": {
+    "service_worker": "src/background/service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*",
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "js": [
+        "src/content/parser.js",
+        "src/content/player-ui.js",
+        "src/content/injector.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/content/player-ui.css"
+      ],
+      "matches": [
+        "https://gemini.google.com/*",
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ]
+    }
+  ]
 }
