@@ -117,7 +117,7 @@
       :host {
         display: block;
         margin: 8px 0 4px 0;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
       }
       .bar {
         display: inline-flex;
@@ -125,28 +125,33 @@
         gap: 6px;
         padding: 4px 6px;
         border-radius: 999px;
-        background: rgba(15, 23, 42, 0.88);
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        box-shadow: 0 2px 10px rgba(2, 6, 23, 0.28);
+        background: rgba(16, 19, 28, 0.9);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
       }
       .listen-btn {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 4px 11px;
+        padding: 4px 12px;
         border-radius: 999px;
         border: none;
-        background: linear-gradient(135deg, #6366f1, #8b5cf6);
-        color: #ffffff;
+        background: linear-gradient(135deg, #10F5A0, #09C67E);
+        color: #0B0D13;
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 700;
         line-height: 1.3;
         cursor: pointer;
-        transition: filter 0.15s ease, transform 0.12s ease;
+        transition: filter 0.15s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
       }
       .listen-btn:hover {
-        filter: brightness(1.1);
+        filter: brightness(1.06);
         transform: translateY(-0.5px);
+      }
+      .listen-btn:active {
+        transform: scale(0.97);
       }
       .listen-btn svg {
         width: 13px;
@@ -156,7 +161,8 @@
       .mode-toggle {
         display: inline-flex;
         align-items: center;
-        background: rgba(30, 41, 59, 0.9);
+        background: rgba(11, 13, 19, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 999px;
         padding: 2px;
         gap: 2px;
@@ -164,20 +170,20 @@
       .mode-pill {
         border: none;
         background: transparent;
-        color: #94a3b8;
+        color: #a1a1aa;
         font-size: 11px;
-        font-weight: 500;
+        font-weight: 600;
         padding: 3px 8px;
         border-radius: 999px;
         cursor: pointer;
         transition: background 0.15s ease, color 0.15s ease;
       }
       .mode-pill.active {
-        background: rgba(99, 102, 241, 0.28);
-        color: #e0e7ff;
+        background: linear-gradient(135deg, #10F5A0, #09C67E);
+        color: #0B0D13;
       }
       .mode-pill:hover:not(.active) {
-        color: #e2e8f0;
+        color: #f4f4f5;
       }
     `;
 
@@ -198,11 +204,25 @@
     `;
 
     const modePills = bar.querySelectorAll(".mode-pill");
+    const applyModeUI = (mode) => {
+      selectedMode = mode === "simplify" ? "simplify" : "as-is";
+      modePills.forEach((p) => p.classList.toggle("active", p.dataset.mode === selectedMode));
+    };
+
+    try {
+      chrome.storage.local.get(["defaultMode"], (res) => {
+        if (!chrome.runtime.lastError && res?.defaultMode) {
+          applyModeUI(res.defaultMode);
+        }
+      });
+    } catch {
+      // ignore if extension context invalidated
+    }
+
     modePills.forEach((pill) => {
       pill.addEventListener("click", (e) => {
         e.stopPropagation();
-        selectedMode = pill.dataset.mode;
-        modePills.forEach((p) => p.classList.toggle("active", p === pill));
+        applyModeUI(pill.dataset.mode);
       });
     });
 
@@ -213,24 +233,38 @@
       const activeContentEl = contentEl.isConnected
         ? contentEl
         : findContentElement(detectPlatform(), container) || contentEl;
-      const parsed = window.SimplifySpeakParser?.parseElementToChunks(activeContentEl);
-      if (!parsed || parsed.chunks.length === 0) return;
+
+      const startWithSettings = (settings = {}) => {
+        const parsed = window.SimplifySpeakParser?.parseElementToChunks(activeContentEl, {
+          narrateTables: settings.narrateTables !== false,
+          skipCodeBlocks: settings.skipCodeBlocks !== false
+        });
+        if (!parsed || parsed.chunks.length === 0) return;
+
+        try {
+          chrome.runtime.sendMessage(
+            {
+              action: "player:start",
+              title,
+              mode: selectedMode,
+              responseHash: parsed.responseHash,
+              chunks: parsed.chunks
+            },
+            () => {
+              void chrome.runtime.lastError;
+            }
+          );
+        } catch {
+          // Extension context invalidated after reload
+        }
+      };
 
       try {
-        chrome.runtime.sendMessage(
-          {
-            action: "player:start",
-            title,
-            mode: selectedMode,
-            responseHash: parsed.responseHash,
-            chunks: parsed.chunks
-          },
-          () => {
-            void chrome.runtime.lastError;
-          }
-        );
+        chrome.storage.local.get(["narrateTables", "skipCodeBlocks"], (settings) => {
+          startWithSettings(chrome.runtime.lastError ? {} : settings);
+        });
       } catch {
-        // Extension context invalidated after reload
+        startWithSettings({});
       }
     });
 

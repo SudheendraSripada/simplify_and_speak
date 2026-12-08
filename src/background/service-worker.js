@@ -11,6 +11,7 @@ const state = {
   title: "",
   mode: "as-is",
   responseHash: null,
+  rawChunks: [],
   chunks: [],
   currentChunkIndex: 0,
   currentTime: 0,
@@ -383,6 +384,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         state.error = null;
 
         let chunks = Array.isArray(message.chunks) ? message.chunks : [];
+        state.rawChunks = chunks;
         if (chunks.length === 0) {
           state.status = "idle";
           state.chunks = [];
@@ -484,6 +486,48 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       broadcastState();
       sendResponse({ ok: true, state: publicState() });
       return false;
+
+    case "player:set-mode": {
+      const nextMode = message.mode === "simplify" ? "simplify" : "as-is";
+      if (state.rawChunks.length === 0 || nextMode === state.mode) {
+        sendResponse({ ok: true, state: publicState() });
+        return false;
+      }
+      const startToken = ++activeStartToken;
+      (async () => {
+        await sendToOffscreen("stop").catch(() => {});
+        if (startToken !== activeStartToken) {
+          sendResponse({ ok: false, cancelled: true });
+          return;
+        }
+        const settings = await loadSettings();
+        if (startToken !== activeStartToken) {
+          sendResponse({ ok: false, cancelled: true });
+          return;
+        }
+        state.mode = nextMode;
+        state.bufferedChunks = new Set();
+        state.currentTime = 0;
+        state.duration = 0;
+        state.error = null;
+        if (nextMode === "simplify") {
+          state.status = "loading";
+          state.currentChunkIndex = 0;
+          broadcastState();
+          state.chunks = await simplifyChunks(state.rawChunks, state.responseHash, settings.geminiKey);
+          if (startToken !== activeStartToken) {
+            sendResponse({ ok: false, cancelled: true });
+            return;
+          }
+        } else {
+          state.chunks = state.rawChunks;
+        }
+        state.currentChunkIndex = 0;
+        await playCurrentChunk();
+        sendResponse({ ok: true, state: publicState() });
+      })();
+      return true;
+    }
 
     case "player:get-state":
       if (sender.tab?.id) state.tabId = sender.tab.id;

@@ -74,9 +74,9 @@
 
   function togglePlayPause() {
     if (currentState.status === "playing" || currentState.status === "loading") {
-      chrome.runtime.sendMessage({ action: "player:pause" });
+      sendSwMessage({ action: "player:pause" });
     } else if (currentState.status === "paused") {
-      chrome.runtime.sendMessage({ action: "player:resume" });
+      sendSwMessage({ action: "player:resume" });
     }
   }
 
@@ -198,18 +198,27 @@
     els.playPause.addEventListener("click", togglePlayPause);
     els.pillPlay.addEventListener("click", togglePlayPause);
 
-    els.prev.addEventListener("click", () => chrome.runtime.sendMessage({ action: "player:prev" }));
-    els.next.addEventListener("click", () => chrome.runtime.sendMessage({ action: "player:next" }));
-    els.stop.addEventListener("click", () => chrome.runtime.sendMessage({ action: "player:stop" }));
+    els.prev.addEventListener("click", () => sendSwMessage({ action: "player:prev" }));
+    els.next.addEventListener("click", () => sendSwMessage({ action: "player:next" }));
+    els.stop.addEventListener("click", () => sendSwMessage({ action: "player:stop" }));
 
     els.scrubber.addEventListener("change", (e) => {
-      chrome.runtime.sendMessage({ action: "player:seek", index: Number(e.target.value) });
+      sendSwMessage({ action: "player:seek", index: Number(e.target.value) });
     });
 
     els.rate.addEventListener("click", () => {
       const idx = SPEED_STEPS.findIndex((s) => Math.abs(s - currentState.rate) < 0.05);
       const nextRate = SPEED_STEPS[(idx + 1) % SPEED_STEPS.length];
-      chrome.runtime.sendMessage({ action: "player:set-rate", rate: nextRate });
+      sendSwMessage({ action: "player:set-rate", rate: nextRate });
+    });
+
+    els.modePills.forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const nextMode = pill.dataset.mode;
+        if (nextMode && nextMode !== currentState.mode) {
+          sendSwMessage({ action: "player:set-mode", mode: nextMode });
+        }
+      });
     });
 
     els.transcriptBtn.addEventListener("click", () => {

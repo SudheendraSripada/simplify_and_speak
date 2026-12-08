@@ -1,4 +1,4 @@
-// Options page controller: Azure F0, BYOK Cloud TTS, Piper offline model manager, and Reading Preferences
+// Options page controller: Azure F0, BYOK Cloud TTS, and Reading Preferences
 
 document.addEventListener("DOMContentLoaded", () => {
   let defaultMode = "as-is";
@@ -15,12 +15,6 @@ document.addEventListener("DOMContentLoaded", () => {
     elevenLabsModel: document.getElementById("elevenlabs-model"),
     geminiKey: document.getElementById("gemini-key"),
     geminiVoice: document.getElementById("gemini-voice"),
-    piperBadge: document.getElementById("piper-badge"),
-    piperSub: document.getElementById("piper-sub"),
-    downloadPiperBtn: document.getElementById("download-piper-btn"),
-    deletePiperBtn: document.getElementById("delete-piper-btn"),
-    piperProgressWrap: document.getElementById("piper-progress-wrap"),
-    piperProgressFill: document.getElementById("piper-progress-fill"),
     modeButtons: document.querySelectorAll("#default-mode-group .seg-btn"),
     speedButtons: document.querySelectorAll("#default-speed-group .seg-btn"),
     narrateTables: document.getElementById("narrate-tables"),
@@ -78,16 +72,6 @@ document.addEventListener("DOMContentLoaded", () => {
     els.speedButtons.forEach((b) => b.classList.toggle("active", Math.abs(Number(b.dataset.rate) - defaultRate) < 0.02));
   }
 
-  function renderPiperStatus(isCached) {
-    els.piperBadge.textContent = isCached ? "Cached (~75 MB)" : "Not Downloaded";
-    els.piperBadge.classList.toggle("ready", Boolean(isCached));
-    els.piperSub.textContent = isCached
-      ? "Offline ONNX model ready for zero-internet playback"
-      : "Ready to cache locally (~75 MB)";
-    els.downloadPiperBtn.classList.toggle("hidden", Boolean(isCached));
-    els.deletePiperBtn.classList.toggle("hidden", !isCached);
-  }
-
   function collectSettings() {
     return {
       ttsProvider: els.provider.value,
@@ -122,33 +106,6 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.addEventListener("click", () => setSpeedUI(btn.dataset.rate));
   });
 
-  els.downloadPiperBtn.addEventListener("click", () => {
-    els.downloadPiperBtn.disabled = true;
-    els.piperProgressWrap.classList.remove("hidden");
-    let pct = 0;
-    const timer = setInterval(() => {
-      pct = Math.min(100, pct + 20);
-      els.piperProgressFill.style.width = `${pct}%`;
-      if (pct >= 100) {
-        clearInterval(timer);
-        chrome.storage.local.set({ piperModelCached: true }, () => {
-          els.downloadPiperBtn.disabled = false;
-          els.piperProgressWrap.classList.add("hidden");
-          els.piperProgressFill.style.width = "0%";
-          renderPiperStatus(true);
-          showBanner("Piper offline voice model cached.");
-        });
-      }
-    }, 180);
-  });
-
-  els.deletePiperBtn.addEventListener("click", () => {
-    chrome.storage.local.set({ piperModelCached: false }, () => {
-      renderPiperStatus(false);
-      showBanner("Cached Piper model removed.");
-    });
-  });
-
   els.saveBtn.addEventListener("click", () => {
     chrome.storage.local.set(collectSettings(), () => {
       showBanner("Settings saved.");
@@ -181,7 +138,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   chrome.storage.local.get(null, (data) => {
-    if (data.ttsProvider) els.provider.value = data.ttsProvider;
+    if (data.ttsProvider && data.ttsProvider !== "piper") {
+      els.provider.value = data.ttsProvider;
+    } else if (data.ttsProvider === "piper") {
+      els.provider.value = "browser";
+    }
     if (data.azureKey) els.azureKey.value = data.azureKey;
     if (data.azureRegion) els.azureRegion.value = data.azureRegion;
     if (data.azureVoice) els.azureVoice.value = data.azureVoice;
@@ -195,7 +156,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     setModeUI(data.defaultMode || "as-is");
     setSpeedUI(data.ttsRate || 1.0);
-    renderPiperStatus(Boolean(data.piperModelCached));
     loadBrowserVoices(data.browserVoice || "");
     refreshCacheStats();
   });

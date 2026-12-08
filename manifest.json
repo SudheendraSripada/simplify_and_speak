@@ -5,8 +5,7 @@
   "description": "Background AI voice reader for Gemini and ChatGPT with persistent offscreen audio and offline caching.",
   "permissions": [
     "storage",
-    "offscreen",
-    "activeTab"
+    "offscreen"
   ],
   "host_permissions": [
     "https://gemini.google.com/*",

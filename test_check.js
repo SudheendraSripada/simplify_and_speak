@@ -14,9 +14,11 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 assert.strictEqual(manifest.manifest_version, 3, "Manifest version must be 3");
 assert.strictEqual(manifest.name, "Simplify & Speak", "Manifest name must be Simplify & Speak");
 
-for (const perm of ["storage", "offscreen", "activeTab"]) {
+for (const perm of ["storage", "offscreen"]) {
   assert.ok(manifest.permissions.includes(perm), `Missing permission: ${perm}`);
 }
+assert.ok(!manifest.permissions.includes("activeTab"), "Unused activeTab permission should be removed");
+assert.ok(fs.existsSync(path.join(__dirname, "PRIVACY.md")), "PRIVACY.md must exist for Chrome Web Store submission");
 
 for (const host of [
   "https://gemini.google.com/*",
@@ -282,5 +284,48 @@ assert.strictEqual(parsed.chunks[4].type, "paragraph");
 assert.strictEqual(parsed.chunks[4].text, "Final paragraph wraps up the answer.");
 
 console.log("Parser end-to-end DOM check (paragraphs, table, Python code, raw URLs): PASSED");
+
+// 5. Regression tests: nested code in <li>, <td>-only tables, and abbreviations
+const nestedListDoc = h(
+  "div",
+  null,
+  h(
+    "ol",
+    null,
+    h(
+      "li",
+      null,
+      "Install the package.",
+      h("pre", null, h("code", { class: "language-bash" }, "npm install"))
+    )
+  )
+);
+const nestedParsed = parser.parseElementToChunks(nestedListDoc);
+assert.strictEqual(nestedParsed.chunks.length, 2, "Nested code block inside <li> must not be dropped");
+assert.strictEqual(nestedParsed.chunks[0].type, "list");
+assert.strictEqual(nestedParsed.chunks[1].type, "code");
+assert.strictEqual(nestedParsed.chunks[1].text, "There is a Bash code block here.");
+
+const tdOnlyTable = h(
+  "div",
+  null,
+  h(
+    "table",
+    null,
+    h("tr", null, h("td", null, "Alpha"), h("td", null, "100")),
+    h("tr", null, h("td", null, "Beta"), h("td", null, "200"))
+  )
+);
+const tdTableParsed = parser.parseElementToChunks(tdOnlyTable);
+assert.strictEqual(tdTableParsed.chunks.length, 2, "<td>-only table should read all rows cleanly");
+assert.strictEqual(tdTableParsed.chunks[0].text, "First row, Alpha, 100.");
+assert.strictEqual(tdTableParsed.chunks[1].text, "Final row, Beta, 200.");
+
+const abbrevText = "Dr. Smith visited the U.S. yesterday, e.g. New York. It was great.";
+const abbrevChunks = parser.splitIntoSentenceChunks(abbrevText, "paragraph", "p", 400);
+assert.strictEqual(abbrevChunks.length, 1, "Abbreviations (Dr., U.S., e.g.) must not shatter sentences");
+assert.strictEqual(abbrevChunks[0].text, abbrevText);
+
+console.log("Regression checks (nested <li> code, <td>-only table, abbreviations): PASSED");
 
 console.log("\nAll self-checks passed.");

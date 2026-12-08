@@ -3,6 +3,8 @@
 
 (function (globalScope) {
   const MAX_SENTENCES_PER_CHUNK = 2;
+  const ABBREV_SENTINEL = "\u0000";
+  const ABBREV_REGEX = /\b(Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|vs|etc|Fig|U\.S|U\.K|e\.g|i\.e)\./gi;
 
   const NOISE_SELECTORS = [
     "button",
@@ -73,11 +75,26 @@
     return parts.join(" > ");
   }
 
+  function splitSentencesSafe(cleaned) {
+    // Protect periods inside common abbreviations (Dr., U.S., e.g., i.e., vs.)
+    const masked = cleaned
+      .replace(/U\.S\./g, `U${ABBREV_SENTINEL}S${ABBREV_SENTINEL}`)
+      .replace(/U\.K\./g, `U${ABBREV_SENTINEL}K${ABBREV_SENTINEL}`)
+      .replace(/e\.g\./gi, (m) => m.replace(/\./g, ABBREV_SENTINEL))
+      .replace(/i\.e\./gi, (m) => m.replace(/\./g, ABBREV_SENTINEL))
+      .replace(ABBREV_REGEX, (m) => m.slice(0, -1) + ABBREV_SENTINEL);
+
+    return masked
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.replaceAll(ABBREV_SENTINEL, ".").trim())
+      .filter(Boolean);
+  }
+
   function splitIntoSentenceChunks(text, type, sourceElementSelector, endPauseMs) {
     const cleaned = cleanText(text);
     if (!cleaned) return [];
 
-    const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const sentences = splitSentencesSafe(cleaned);
     if (sentences.length === 0) return [];
 
     const chunks = [];
@@ -95,15 +112,28 @@
     return chunks;
   }
 
-  function parseTable(tableEl, rootEl) {
+  function parseTable(tableEl, rootEl, options = {}) {
     const selector = buildSelector(tableEl, rootEl);
-    const headerRow = tableEl.querySelector("thead tr") || tableEl.querySelector("tr");
+    if (options.narrateTables === false) {
+      return [
+        {
+          type: "table",
+          text: "There is a table here.",
+          ssmlPauseMs: 360,
+          sourceElementSelector: selector
+        }
+      ];
+    }
+
+    const theadRow = tableEl.querySelector("thead tr");
+    const firstRow = tableEl.querySelector("tr");
+    const headerRow = theadRow || (firstRow && firstRow.querySelectorAll("th").length > 0 ? firstRow : null);
     const headers = headerRow
       ? Array.from(headerRow.querySelectorAll("th, td")).map((cell) => extractReadableText(cell))
       : [];
 
     const dataRows = Array.from(tableEl.querySelectorAll("tbody tr, tr")).filter((row) => {
-      if (row === headerRow && row.querySelectorAll("th").length > 0) return false;
+      if (headerRow && row === headerRow) return false;
       return row.querySelectorAll("td").length > 0;
     });
 
@@ -137,7 +167,7 @@
     return chunks;
   }
 
-  function parseList(listEl, rootEl) {
+  function parseList(listEl, rootEl, options = {}) {
     const isOrdered = listEl.tagName === "OL";
     const items = Array.from(listEl.children).filter((el) => el.tagName === "LI");
     const chunks = [];
@@ -153,11 +183,22 @@
         chunks.push(...splitIntoSentenceChunks(`${prefix}${text}`, "list", selector, 300));
       }
 
-      Array.from(li.children)
-        .filter((child) => child.tagName === "UL" || child.tagName === "OL")
-        .forEach((nestedList) => {
-          chunks.push(...parseList(nestedList, rootEl));
-        });
+      // Recurse into nested code blocks, tables, and sub-lists in DOM order
+      const nestedBlocks = Array.from(li.querySelectorAll("pre, code-block, table, ul, ol")).filter((nested) => {
+        const closestBlock = nested.parentElement?.closest("pre, code-block, table, ul, ol");
+        return closestBlock === listEl || (closestBlock && !li.contains(closestBlock));
+      });
+
+      for (const nested of nestedBlocks) {
+        const nTag = nested.tagName;
+        if (nTag === "PRE" || nTag === "CODE-BLOCK") {
+          chunks.push(...parseCodeBlock(nested, rootEl, options));
+        } else if (nTag === "TABLE") {
+          chunks.push(...parseTable(nested, rootEl, options));
+        } else if (nTag === "UL" || nTag === "OL") {
+          chunks.push(...parseList(nested, rootEl, options));
+        }
+      }
     });
 
     return chunks;
@@ -185,7 +226,7 @@
     return map[key] || (rawLang ? rawLang.charAt(0).toUpperCase() + rawLang.slice(1) : "");
   }
 
-  function parseCodeBlock(blockEl, rootEl) {
+  function parseCodeBlock(blockEl, rootEl, options = {}) {
     const codeEl = blockEl.querySelector("code") || blockEl.querySelector("pre") || blockEl;
     let lang = "";
     const langMatch = (codeEl.className || "").match(/language-([a-zA-Z0-9_+-]+)/);
@@ -199,24 +240,35 @@
       }
     }
 
+    const selector = buildSelector(blockEl, rootEl);
+    if (options.skipCodeBlocks === false) {
+      const raw = (codeEl.innerText !== undefined ? codeEl.innerText : codeEl.textContent || "").trim();
+      const prefix = lang ? `${lang} code: ` : "Code: ";
+      return splitIntoSentenceChunks(`${prefix}${raw.slice(0, 400)}`, "code", selector, 360);
+    }
+
     const spokenCue = lang ? `There is a ${lang} code block here.` : "There is a code block here.";
     return [
       {
         type: "code",
         text: spokenCue,
         ssmlPauseMs: 360,
-        sourceElementSelector: buildSelector(blockEl, rootEl)
+        sourceElementSelector: selector
       }
     ];
   }
 
-  function parseElementToChunks(rootEl) {
+  function parseElementToChunks(rootEl, options = {}) {
+    const opts = {
+      narrateTables: options.narrateTables !== false,
+      skipCodeBlocks: options.skipCodeBlocks !== false
+    };
     if (!rootEl) return { chunks: [], responseHash: "empty_0" };
 
     const rawChunks = [];
     const blockSelector = "h1, h2, h3, h4, h5, h6, p, blockquote, ul, ol, table, pre, code-block";
     const blocks = Array.from(rootEl.querySelectorAll(blockSelector)).filter((el) => {
-      const parentBlock = el.parentElement?.closest("li, td, th, blockquote, pre, code-block, table");
+      const parentBlock = el.parentElement?.closest("li, td, th, blockquote, pre, code-block, table, ul, ol");
       return !parentBlock || !rootEl.contains(parentBlock);
     });
 
@@ -227,11 +279,11 @@
       for (const el of blocks) {
         const tag = el.tagName;
         if (tag === "PRE" || tag === "CODE-BLOCK") {
-          rawChunks.push(...parseCodeBlock(el, rootEl));
+          rawChunks.push(...parseCodeBlock(el, rootEl, opts));
         } else if (tag === "TABLE") {
-          rawChunks.push(...parseTable(el, rootEl));
+          rawChunks.push(...parseTable(el, rootEl, opts));
         } else if (tag === "UL" || tag === "OL") {
-          rawChunks.push(...parseList(el, rootEl));
+          rawChunks.push(...parseList(el, rootEl, opts));
         } else {
           const isHeading = tag.startsWith("H");
           const text = extractReadableText(el);

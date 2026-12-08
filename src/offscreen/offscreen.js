@@ -167,7 +167,7 @@ async function prefetchChunk({ chunkIndex, text, responseHash, mode, ssmlPauseMs
     settings
   });
   if (res.mode === "blob" && !res.isOfflineFallback) {
-    notifyWorker("chunk-buffered", { chunkIndex });
+    notifyWorker("chunk-buffered", { chunkIndex, responseHash });
     return { chunkIndex, buffered: true };
   }
   return { chunkIndex, buffered: false };
@@ -198,12 +198,25 @@ function setPlaybackRate(rate) {
 }
 
 function getBrowserVoices() {
-  if (typeof speechSynthesis === "undefined") return [];
-  return speechSynthesis.getVoices().map((v) => ({
-    name: v.name,
-    lang: v.lang,
-    localService: v.localService
-  }));
+  if (typeof speechSynthesis === "undefined") return Promise.resolve([]);
+  const existing = speechSynthesis.getVoices();
+  if (existing.length > 0) {
+    return Promise.resolve(
+      existing.map((v) => ({ name: v.name, lang: v.lang, localService: v.localService }))
+    );
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      speechSynthesis.removeEventListener?.("voiceschanged", finish);
+      const voices = speechSynthesis.getVoices() || [];
+      resolve(voices.map((v) => ({ name: v.name, lang: v.lang, localService: v.localService })));
+    };
+    speechSynthesis.addEventListener?.("voiceschanged", finish);
+    setTimeout(finish, 600);
+  });
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -241,8 +254,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return false;
 
     case "get-voices":
-      sendResponse({ voices: getBrowserVoices() });
-      return false;
+      getBrowserVoices().then((voices) => sendResponse({ voices }));
+      return true;
 
     case "cache-stats":
       getCacheStats().then((stats) => sendResponse(stats));
