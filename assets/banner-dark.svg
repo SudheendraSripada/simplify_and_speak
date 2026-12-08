@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Simplify &amp; Speak — Human-grade background voice reader for Gemini &amp; ChatGPT">
+  <defs>
+    <linearGradient id="dark-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0D13" />
+      <stop offset="55%" stop-color="#0F131D" />
+      <stop offset="100%" stop-color="#090B10" />
+    </linearGradient>
+
+    <radialGradient id="dark-glow-center" cx="50%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#10F5A0" stop-opacity="0.16" />
+      <stop offset="50%" stop-color="#09C67E" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#0B0D13" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="emerald-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10F5A0" />
+      <stop offset="100%" stop-color="#09C67E" />
+    </linearGradient>
+
+    <linearGradient id="dark-border" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10F5A0" stop-opacity="0.35" />
+      <stop offset="50%" stop-color="#1E2638" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#09C67E" stop-opacity="0.25" />
+    </linearGradient>
+
+    <pattern id="dark-dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#FFFFFF" fill-opacity="0.045" />
+    </pattern>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1200" height="320" rx="18" fill="url(#dark-bg)" />
+  <rect width="1200" height="320" rx="18" fill="url(#dark-dots)" />
+  <rect width="1200" height="320" rx="18" fill="url(#dark-glow-center)" />
+  <rect x="1" y="1" width="1198" height="318" rx="17" fill="none" stroke="url(#dark-border)" stroke-width="1.5" />
+
+  <!-- Centered Content Stack -->
+  <!-- 5-Bar Waveform Logo Mark -->
+  <g transform="translate(556, 44)">
+    <rect x="0" y="0" width="88" height="88" rx="22" fill="#111824" stroke="#10F5A0" stroke-opacity="0.4" stroke-width="1.5" />
+    <rect x="20" y="34" width="6.5" height="20" rx="3.25" fill="url(#emerald-grad)" opacity="0.75" />
+    <rect x="31" y="24" width="6.5" height="40" rx="3.25" fill="url(#emerald-grad)" opacity="0.9" />
+    <rect x="42" y="16" width="6.5" height="56" rx="3.25" fill="url(#emerald-grad)" />
+    <rect x="53" y="26" width="6.5" height="36" rx="3.25" fill="url(#emerald-grad)" opacity="0.9" />
+    <rect x="64" y="36" width="6.5" height="16" rx="3.25" fill="url(#emerald-grad)" opacity="0.75" />
+  </g>
+
+  <!-- Title -->
+  <text x="600" y="192" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="52" font-weight="800" letter-spacing="-1" fill="#F8FAFC">
+    Simplify <tspan fill="url(#emerald-grad)">&amp;</tspan> Speak
+  </text>
+
+  <!-- Tagline -->
+  <text x="600" y="236" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#94A3B8">
+    Human-grade background voice reader for <tspan fill="#E2E8F0" font-weight="600">Gemini</tspan> &amp; <tspan fill="#E2E8F0" font-weight="600">ChatGPT</tspan>
+  </text>
+
+  <!-- Subtle Bottom Accent Line -->
+  <rect x="520" y="268" width="160" height="3" rx="1.5" fill="url(#emerald-grad)" opacity="0.65" />
+</svg>
